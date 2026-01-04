@@ -1,0 +1,768 @@
+// ============================================
+// PRISMA SCHEMA - College Placement System
+// ============================================
+// Version: 1.0
+// Database: PostgreSQL 15+ (NeonDB)
+// ORM: Prisma 5.7+
+// Last Updated: 2026-01-04
+// ============================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum Category {
+  GENERAL
+  OBC
+  SC
+  ST
+  EWS
+}
+
+enum CompanySize {
+  STARTUP_1_10
+  SMALL_11_50
+  MEDIUM_51_200
+  LARGE_201_500
+  ENTERPRISE_500_PLUS
+}
+
+enum RecruiterStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum SkillCategory {
+  TECHNICAL
+  SOFT_SKILL
+  LANGUAGE
+  TOOL
+  FRAMEWORK
+}
+
+enum Proficiency {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum ProjectType {
+  ACADEMIC
+  PERSONAL
+  INTERNSHIP
+  FREELANCE
+  OPEN_SOURCE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  INTERNSHIP
+  CONTRACT
+  FREELANCE
+}
+
+enum DocumentType {
+  AADHAR
+  PAN
+  SSC_MARKSHEET
+  HSC_MARKSHEET
+  DIPLOMA_MARKSHEET
+  SEMESTER_MARKSHEET
+  PWD_CERTIFICATE
+  OTHER
+}
+
+enum ResumeType {
+  GENERATED
+  UPLOADED
+}
+
+enum WorkMode {
+  ONSITE
+  REMOTE
+  HYBRID
+}
+
+enum InterviewMode {
+  ONLINE
+  OFFLINE
+  HYBRID
+}
+
+enum JobStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  CLOSED
+  REJECTED
+}
+
+enum ApplicationStatus {
+  PENDING
+  SHORTLISTED
+  IN_PROGRESS
+  OFFERED
+  SELECTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum RoundStatus {
+  PENDING
+  SCHEDULED
+  COMPLETED
+  SELECTED
+  REJECTED
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum UserType {
+  STUDENT
+  RECRUITER
+  TPO_ADMIN
+  TPO_DEPT
+}
+
+enum NotificationType {
+  APPLICATION_SUBMITTED
+  APPLICATION_STATUS_UPDATE
+  JOB_APPROVED
+  JOB_REJECTED
+  RECRUITER_APPROVED
+  RECRUITER_REJECTED
+  VERIFICATION_APPROVED
+  VERIFICATION_REJECTED
+  ROUND_UPDATE
+  OFFER_RECEIVED
+  PLACEMENT_CONFIRMED
+  GENERAL
+}
+
+// ============================================
+// CORE MODELS
+// ============================================
+
+model Department {
+  id         String   @id @default(uuid())
+  name       String   @unique
+  code       String   @unique
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  // Relations
+  students  Student[]
+  tpo_depts TPODept[]
+
+  @@index([code])
+  @@map("departments")
+}
+
+// ============================================
+// USER MODELS
+// ============================================
+
+model Student {
+  id            String @id @default(uuid())
+  urn           String @unique
+  email         String @unique
+  password_hash String
+  mobile        String @unique
+
+  // Personal Details (Stage 1 - 30%)
+  first_name          String
+  last_name           String
+  father_name         String?
+  mother_name         String?
+  date_of_birth       DateTime?
+  gender              Gender?
+  category            Category?
+  pwd                 Boolean   @default(false)
+  address             String?
+  alternate_mobile    String?
+  profile_photo_url   String? // Can be base64 or URL
+  pwd_certificate_url String? // Can be base64 or URL
+
+  // Academic Details (Stage 2 - 30%)
+  department_id            String
+  degree                   String?
+  year_of_admission        Int?
+  expected_year_of_passing Int?
+  current_year             Int?
+
+  // Profile Status
+  profile_completion Float     @default(20.0)
+  is_verified        Boolean   @default(false)
+  verified_at        DateTime?
+  verified_by_id     String?
+
+  // Placement Status
+  is_placed         Boolean   @default(false)
+  placed_at         DateTime?
+  placement_company String?
+  placement_ctc     Float?
+
+  // Timestamps
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  // Relations
+  department            Department             @relation(fields: [department_id], references: [id])
+  verified_by           TPODept?               @relation("VerifiedStudents", fields: [verified_by_id], references: [id])
+  education             StudentEducation?
+  skills                StudentSkill[]
+  projects              StudentProject[]
+  experiences           StudentExperience[]
+  certifications        StudentCertification[]
+  documents             Document[]
+  resumes               Resume[]
+  applications          JobApplication[]
+  verification_requests VerificationRequest[]
+  notifications         Notification[]
+  otps                  OTP[]
+
+  @@index([urn])
+  @@index([email])
+  @@index([department_id])
+  @@index([is_verified])
+  @@index([is_placed])
+  @@index([department_id, is_verified])
+  @@map("students")
+}
+
+model Recruiter {
+  id            String @id @default(uuid())
+  email         String @unique
+  password_hash String
+
+  // Company Details (Step 1)
+  company_name         String       @unique
+  company_website      String?
+  industry             String?
+  company_size         CompanySize?
+  headquarters_city    String?
+  headquarters_state   String?
+  headquarters_country String?
+  year_established     Int?
+
+  // Legal Verification (Step 2)
+  gst_number            String? @unique
+  cin_number            String? @unique
+  pan_number            String? @unique
+  registration_cert_url String? // Can be base64 or URL
+
+  // POC Details (Step 3)
+  poc_name        String?
+  poc_designation String?
+  poc_department  String?
+  poc_mobile      String? @unique
+  poc_linkedin    String?
+
+  // Documents (Step 4)
+  authorization_letter_url String? // Can be base64 or URL
+  company_logo_url         String? // Can be base64 or URL
+
+  // Status
+  status           RecruiterStatus @default(DRAFT)
+  rejection_reason String?
+  approved_at      DateTime?
+  approved_by_id   String?
+
+  // Timestamps
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  // Relations
+  approved_by   TPOAdmin?      @relation("ApprovedRecruiters", fields: [approved_by_id], references: [id])
+  job_postings  JobPosting[]
+  notifications Notification[]
+  otps          OTP[]
+
+  @@index([email])
+  @@index([company_name])
+  @@index([status])
+  @@index([gst_number])
+  @@index([cin_number])
+  @@index([pan_number])
+  @@index([poc_mobile])
+  @@map("recruiters")
+}
+
+model TPOAdmin {
+  id             String    @id @default(uuid())
+  name           String
+  email          String    @unique
+  mobile         String    @unique
+  password_hash  String
+  is_first_login Boolean   @default(true)
+  last_login     DateTime?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+
+  // Relations
+  approved_recruiters   Recruiter[]      @relation("ApprovedRecruiters")
+  approved_jobs         JobPosting[]     @relation("ApprovedJobs")
+  approved_applications JobApplication[] @relation("ApprovedApplications")
+  notifications         Notification[]
+  otps                  OTP[]
+
+  @@index([email])
+  @@index([mobile])
+  @@map("tpo_admins")
+}
+
+model TPODept {
+  id             String    @id @default(uuid())
+  name           String
+  email          String    @unique
+  mobile         String    @unique
+  password_hash  String
+  department_id  String
+  employee_id    String?   @unique
+  is_first_login Boolean   @default(true)
+  is_active      Boolean   @default(true)
+  last_login     DateTime?
+  created_by_id  String?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+
+  // Relations
+  department        Department            @relation(fields: [department_id], references: [id])
+  verified_students Student[]             @relation("VerifiedStudents")
+  verified_requests VerificationRequest[] @relation("VerifiedRequests")
+  notifications     Notification[]
+  otps              OTP[]
+
+  @@index([email])
+  @@index([mobile])
+  @@index([department_id])
+  @@index([employee_id])
+  @@map("tpo_depts")
+}
+
+// ============================================
+// STUDENT PROFILE MODELS
+// ============================================
+
+model StudentEducation {
+  id         String @id @default(uuid())
+  student_id String @unique
+
+  // SSC Details
+  ssc_board           String?
+  ssc_school          String?
+  ssc_year_of_passing Int?
+  ssc_marks           Float?
+  ssc_percentage      Float?
+  ssc_marksheet_url   String? // Stored in Document model as BYTEA
+
+  // HSC Details
+  hsc_stream          String?
+  hsc_board           String?
+  hsc_school          String?
+  hsc_year_of_passing Int?
+  hsc_marks           Float?
+  hsc_percentage      Float?
+  hsc_marksheet_url   String? // Stored in Document model as BYTEA
+
+  // Diploma Details
+  diploma_branch          String?
+  diploma_college         String?
+  diploma_year_of_passing Int?
+  diploma_marks           Float?
+  diploma_percentage      Float?
+  diploma_marksheet_url   String? // Stored in Document model as BYTEA
+
+  // Year-wise Marksheets (JSON array)
+  year_wise_marksheets Json?
+
+  // Current Academic Status
+  current_cgpa     Float? // REQUIRED for eligibility (0-10)
+  current_backlogs Int    @default(0)
+
+  // Timestamps
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  // Relations
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@map("student_education")
+}
+
+model StudentSkill {
+  id             String        @id @default(uuid())
+  student_id     String
+  skill_name     String
+  skill_category SkillCategory
+  proficiency    Proficiency?
+  created_at     DateTime      @default(now())
+
+  // Relations
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id])
+  @@index([skill_category])
+  @@map("student_skills")
+}
+
+model StudentProject {
+  id             String       @id @default(uuid())
+  student_id     String
+  title          String
+  description    String?
+  technologies   String[]
+  project_type   ProjectType?
+  start_date     DateTime?
+  end_date       DateTime?
+  is_ongoing     Boolean      @default(false)
+  team_size      Int?
+  role           String?
+  project_url    String?
+  github_url     String?
+  is_sponsored   Boolean      @default(false)
+  sponsor_name   String?
+  sponsor_amount Float?
+  created_at     DateTime     @default(now())
+  updated_at     DateTime     @updatedAt
+
+  // Relations
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id])
+  @@map("student_projects")
+}
+
+model StudentExperience {
+  id               String          @id @default(uuid())
+  student_id       String
+  company_name     String
+  role             String
+  employment_type  EmploymentType?
+  start_date       DateTime
+  end_date         DateTime?
+  is_current       Boolean         @default(false)
+  location         String?
+  description      String?
+  offer_letter_url String?
+  created_at       DateTime        @default(now())
+  updated_at       DateTime        @updatedAt
+
+  // Relations
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id])
+  @@map("student_experiences")
+}
+
+model StudentCertification {
+  id             String    @id @default(uuid())
+  student_id     String
+  name           String
+  organization   String
+  issue_date     DateTime
+  expiry_date    DateTime?
+  credential_id  String?
+  credential_url String?
+  created_at     DateTime  @default(now())
+
+  // Relations
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id])
+  @@map("student_certifications")
+}
+
+// ============================================
+// DOCUMENT & RESUME MODELS
+// ============================================
+
+model Document {
+  id          String       @id @default(uuid())
+  student_id  String
+  type        DocumentType
+  file_data   Bytes // Stored as BYTEA in database
+  file_name   String
+  file_size   Int // Size in bytes
+  mime_type   String
+  uploaded_at DateTime     @default(now())
+
+  // Relations
+  student Student @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id])
+  @@index([type])
+  @@index([student_id, type])
+  @@map("documents")
+}
+
+model Resume {
+  id           String     @id @default(uuid())
+  student_id   String
+  resume_type  ResumeType
+  file_data    Bytes // Stored as BYTEA in database
+  file_name    String
+  file_size    Int // Size in bytes
+  generated_at DateTime?
+  uploaded_at  DateTime?
+  is_default   Boolean    @default(false)
+  created_at   DateTime   @default(now())
+
+  // Relations
+  student      Student          @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  applications JobApplication[]
+
+  @@index([student_id])
+  @@index([is_default])
+  @@map("resumes")
+}
+
+// ============================================
+// JOB POSTING MODEL
+// ============================================
+
+model JobPosting {
+  id                 String @id @default(uuid())
+  job_posting_number String @unique // Format: JPN-YYYY (e.g., 001-2024)
+  recruiter_id       String
+
+  // Job Details (Step 1)
+  job_title               String
+  employment_type         EmploymentType
+  job_description         String
+  key_responsibilities    String?
+  required_qualifications String?
+  required_experience     String?
+
+  // Skills (Step 2)
+  required_skills  String[]
+  preferred_skills String[]
+
+  // Location (Step 3)
+  work_mode    WorkMode
+  work_city    String?
+  work_state   String?
+  work_country String?
+
+  // Eligibility Criteria (Step 4)
+  min_ssc_percentage Float?
+  min_hsc_percentage Float?
+  min_cgpa           Float? // ACTIVE eligibility criteria (0-10)
+  max_backlogs       Int?
+  allowed_branches   String[]
+  graduation_years   Int[]
+  eligible_degrees   String[]
+
+  // Compensation (Step 5)
+  total_ctc           Float
+  base_salary         Float?
+  variable_pay        Float?
+  benefits_allowances String?
+  joining_bonus       Float?
+
+  // Selection Process (Step 6)
+  total_rounds      Int
+  round_details     Json // Array of round objects
+  expected_timeline String?
+  interview_mode    InterviewMode?
+
+  // Bond Details (Step 7)
+  has_bond             Boolean @default(false)
+  bond_duration_months Int?
+  bond_amount          Float?
+  bond_terms           String?
+  notice_period        String?
+
+  // Application Settings (Step 8)
+  number_of_openings      Int
+  application_deadline    DateTime
+  auto_close              Boolean  @default(true)
+  additional_instructions String?
+
+  // Status
+  status           JobStatus @default(DRAFT)
+  rejection_reason String?
+  approved_at      DateTime?
+  approved_by_id   String?
+
+  // Timestamps
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  // Relations
+  recruiter    Recruiter        @relation(fields: [recruiter_id], references: [id])
+  approved_by  TPOAdmin?        @relation("ApprovedJobs", fields: [approved_by_id], references: [id])
+  applications JobApplication[]
+
+  @@index([job_posting_number])
+  @@index([recruiter_id])
+  @@index([status])
+  @@index([application_deadline])
+  @@index([total_ctc])
+  @@index([recruiter_id, status])
+  @@map("job_postings")
+}
+
+// ============================================
+// APPLICATION MODELS
+// ============================================
+
+model JobApplication {
+  id                   String            @id @default(uuid())
+  application_id       String            @unique // Format: YYYY-JPN-SSS
+  student_id           String
+  job_id               String
+  resume_id            String
+  status               ApplicationStatus @default(PENDING)
+  current_round        Int               @default(1)
+  tpo_approved         Boolean           @default(false)
+  tpo_approved_by_id   String?
+  tpo_approved_at      DateTime?
+  sent_to_recruiter_at DateTime?
+  application_date     DateTime          @default(now())
+  created_at           DateTime          @default(now())
+  updated_at           DateTime          @updatedAt
+
+  // Relations
+  student         Student            @relation(fields: [student_id], references: [id])
+  job             JobPosting         @relation(fields: [job_id], references: [id])
+  resume          Resume             @relation(fields: [resume_id], references: [id])
+  tpo_approved_by TPOAdmin?          @relation("ApprovedApplications", fields: [tpo_approved_by_id], references: [id])
+  rounds          ApplicationRound[]
+
+  @@unique([student_id, job_id])
+  @@index([application_id])
+  @@index([student_id])
+  @@index([job_id])
+  @@index([status])
+  @@index([tpo_approved])
+  @@index([application_date])
+  @@index([job_id, status])
+  @@map("job_applications")
+}
+
+model ApplicationRound {
+  id             String      @id @default(uuid())
+  application_id String
+  round_number   Int
+  round_name     String
+  status         RoundStatus @default(PENDING)
+  updated_at     DateTime    @updatedAt
+
+  // Relations
+  application JobApplication @relation(fields: [application_id], references: [id], onDelete: Cascade)
+
+  @@unique([application_id, round_number])
+  @@index([application_id])
+  @@index([status])
+  @@map("application_rounds")
+}
+
+// ============================================
+// VERIFICATION MODEL
+// ============================================
+
+model VerificationRequest {
+  id               String             @id @default(uuid())
+  student_id       String
+  status           VerificationStatus @default(PENDING)
+  profile_snapshot Json // Snapshot of profile at submission
+  rejection_reason String?
+  internal_notes   String?
+  verified_by_id   String?
+  verified_at      DateTime?
+  created_at       DateTime           @default(now())
+  updated_at       DateTime           @updatedAt
+
+  // Relations
+  student     Student  @relation(fields: [student_id], references: [id])
+  verified_by TPODept? @relation("VerifiedRequests", fields: [verified_by_id], references: [id])
+
+  @@index([student_id])
+  @@index([status])
+  @@index([created_at])
+  @@map("verification_requests")
+}
+
+// ============================================
+// NOTIFICATION & OTP MODELS
+// ============================================
+
+model Notification {
+  id         String           @id @default(uuid())
+  user_id    String
+  user_type  UserType
+  type       NotificationType
+  title      String
+  message    String
+  data       Json?
+  channels   String[] // Array: IN_APP, EMAIL, SMS
+  is_read    Boolean          @default(false)
+  read_at    DateTime?
+  created_at DateTime         @default(now())
+
+  // Polymorphic Relations
+  student   Student?   @relation(fields: [user_id], references: [id], map: "notification_student_fk")
+  recruiter Recruiter? @relation(fields: [user_id], references: [id], map: "notification_recruiter_fk")
+  tpo_admin TPOAdmin?  @relation(fields: [user_id], references: [id], map: "notification_tpo_admin_fk")
+  tpo_dept  TPODept?   @relation(fields: [user_id], references: [id], map: "notification_tpo_dept_fk")
+
+  @@index([user_id, user_type])
+  @@index([is_read])
+  @@index([created_at])
+  @@index([user_id, user_type, is_read])
+  @@map("notifications")
+}
+
+model OTP {
+  id         String   @id @default(uuid())
+  user_id    String
+  user_type  UserType
+  otp        String
+  expires_at DateTime
+  is_used    Boolean  @default(false)
+  created_at DateTime @default(now())
+
+  // Polymorphic Relations
+  student   Student?   @relation(fields: [user_id], references: [id], map: "otp_student_fk")
+  recruiter Recruiter? @relation(fields: [user_id], references: [id], map: "otp_recruiter_fk")
+  tpo_admin TPOAdmin?  @relation(fields: [user_id], references: [id], map: "otp_tpo_admin_fk")
+  tpo_dept  TPODept?   @relation(fields: [user_id], references: [id], map: "otp_tpo_dept_fk")
+
+  @@index([user_id, user_type])
+  @@index([otp])
+  @@index([expires_at])
+  @@map("otps")
+}
+
+// ============================================
+// END OF SCHEMA
+// ============================================

@@ -113,6 +113,15 @@ storage/
 # TESTING
 # ============================================
 
+# Test directories and files
+tests/
+test/
+__tests__/
+*.test.js
+*.test.ts
+*.spec.js
+*.spec.ts
+
 # Coverage reports
 coverage/
 .nyc_output/
