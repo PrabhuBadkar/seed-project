@@ -239,6 +239,10 @@ debug/
 # PROJECT SPECIFIC
 # ============================================
 
+# Verification scripts (contain sensitive patterns)
+verify-*.sh
+verify-*.js
+
 # Test files and scripts
 test*
 
