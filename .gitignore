@@ -25,7 +25,7 @@ config/credentials.json
 # DOCUMENTATION (AS REQUESTED)
 # ============================================
 
-# Markdown files
+# Markdown files (except important ones)
 *.md
 !README.md
 !LICENSE.md
@@ -66,6 +66,9 @@ out/
 # Compiled files
 *.js.map
 *.css.map
+
+# TypeScript build info
+*.tsbuildinfo
 
 # ============================================
 # LOGS
@@ -255,6 +258,10 @@ generated-resumes/
 # Scripts with credentials
 scripts/deploy-*.sh
 scripts/*-prod.sh
+
+# Completion tracking files (development only)
+STEP_*_COMPLETED.md
+PROJECT_UNDERSTANDING.md
 
 # ============================================
 # KEEP THESE FILES

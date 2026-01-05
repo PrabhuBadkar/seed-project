@@ -26,7 +26,6 @@
       "@types/*": ["./types/*"],
       "@shared/*": ["../../shared/src/*"]
     },
-    "types": ["node", "jest"],
     "typeRoots": ["./node_modules/@types", "./src/types"]
   },
   "include": ["src/**/*"],
