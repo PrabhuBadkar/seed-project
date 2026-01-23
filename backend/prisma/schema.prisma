@@ -15,6 +15,8 @@ datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_DATABASE_URL")
+  // Note: DATABASE_URL and DIRECT_DATABASE_URL are built from components in env.ts
+  // See backend/src/config/env.ts for secure configuration
 }
 
 // ============================================
@@ -246,6 +248,7 @@ model Student {
   verification_requests VerificationRequest[]
   notifications         Notification[]
   otps                  OTP[]
+  files                 File[]
 
   @@index([urn])
   @@index([email])
@@ -304,6 +307,7 @@ model Recruiter {
   job_postings  JobPosting[]
   notifications Notification[]
   otps          OTP[]
+  files         File[]
 
   @@index([email])
   @@index([company_name])
@@ -332,6 +336,7 @@ model TPOAdmin {
   approved_applications JobApplication[] @relation("ApprovedApplications")
   notifications         Notification[]
   otps                  OTP[]
+  files                 File[]
 
   @@index([email])
   @@index([mobile])
@@ -359,6 +364,7 @@ model TPODept {
   verified_requests VerificationRequest[] @relation("VerifiedRequests")
   notifications     Notification[]
   otps              OTP[]
+  files             File[]
 
   @@index([email])
   @@index([mobile])
@@ -761,6 +767,34 @@ model OTP {
   @@index([otp])
   @@index([expires_at])
   @@map("otps")
+}
+
+// ============================================
+// FILE STORAGE
+// ============================================
+
+model File {
+  id          String   @id @default(uuid())
+  filename    String
+  mimetype    String
+  size        Int
+  data        Bytes    // BYTEA storage
+  category    String   @default("document") // document, resume, photo
+  uploaded_by String
+  user_type   UserType
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  // Polymorphic Relations
+  student   Student?   @relation(fields: [uploaded_by], references: [id], map: "file_student_fk")
+  recruiter Recruiter? @relation(fields: [uploaded_by], references: [id], map: "file_recruiter_fk")
+  tpo_admin TPOAdmin?  @relation(fields: [uploaded_by], references: [id], map: "file_tpo_admin_fk")
+  tpo_dept  TPODept?   @relation(fields: [uploaded_by], references: [id], map: "file_tpo_dept_fk")
+
+  @@index([uploaded_by, user_type])
+  @@index([category])
+  @@index([created_at])
+  @@map("files")
 }
 
 // ============================================
