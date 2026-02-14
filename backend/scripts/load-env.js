@@ -145,7 +145,9 @@ function loadEnvironment() {
   const databaseUrl = resolved.DATABASE_URL || buildDatabaseUrl(resolved);
   if (!databaseUrl) {
     console.error('❌ Failed to determine DATABASE_URL.');
-    console.error('   Provide DATABASE_URL directly or set NEONDB_* / DB_* variables in backend/.credentials');
+    console.error('   Set these in backend/.credentials (recommended):');
+    console.error('     NEONDB_USER, NEONDB_PASSWORD, NEONDB_HOST, NEONDB_DATABASE (and optional NEONDB_PORT)');
+    console.error('   Or set DATABASE_URL directly.');
     process.exit(1);
   }
 
