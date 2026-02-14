@@ -1,72 +1,174 @@
 #!/usr/bin/env node
 
 /**
- * Secure Environment Loader
- * 
- * Loads credentials from .credentials file and merges with .env
- * This ensures sensitive credentials are stored separately
+ * Load Environment Variables Script (secure)
+ *
+ * Loads variables from backend/.env and sensitive values from backend/.credentials,
+ * merges them (credentials take precedence), resolves ${VAR} references (supports
+ * ${VAR:-default}), builds DATABASE_URL, and exports everything to process.env.
+ *
+ * This script intentionally does NOT write a combined .env file to disk to avoid
+ * persisting secrets.
  */
 
 const fs = require('fs');
 const path = require('path');
 
-// Load .credentials file
+// Paths
 const credentialsPath = path.join(__dirname, '..', '.credentials');
 const envPath = path.join(__dirname, '..', '.env');
 
-if (!fs.existsSync(credentialsPath)) {
-  console.error('❌ Error: .credentials file not found!');
-  console.error('📝 Please create .credentials file with your sensitive credentials');
-  process.exit(1);
-}
-
-// Parse credentials
-const credentials = {};
-const credentialsContent = fs.readFileSync(credentialsPath, 'utf8');
-credentialsContent.split('\n').forEach(line => {
-  line = line.trim();
-  if (line && !line.startsWith('#')) {
-    const [key, ...valueParts] = line.split('=');
-    if (key && valueParts.length > 0) {
-      credentials[key.trim()] = valueParts.join('=').trim();
+/**
+ * Parse .env file format into key/value pairs.
+ */
+function parseEnvFile(filePath, { required = false } = {}) {
+  if (!fs.existsSync(filePath)) {
+    const msg = `File not found: ${filePath}`;
+    if (required) {
+      throw new Error(msg);
     }
+    return {};
   }
-});
 
-// Load .env file
-let envContent = '';
-if (fs.existsSync(envPath)) {
-  envContent = fs.readFileSync(envPath, 'utf8');
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const env = {};
+
+  content.split('\n').forEach((line) => {
+    const trimmed = line.trim();
+
+    // Skip comments and empty lines
+    if (!trimmed || trimmed.startsWith('#')) {
+      return;
+    }
+
+    // Parse KEY=VALUE
+    const match = trimmed.match(/^([^=]+)=(.*)$/);
+    if (!match) {
+      return;
+    }
+
+    const key = match[1].trim();
+    let value = match[2].trim();
+
+    // Remove surrounding quotes if present
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+
+    env[key] = value;
+  });
+
+  return env;
 }
 
-// Replace placeholders with actual credentials
-let processedEnv = envContent;
-Object.keys(credentials).forEach(key => {
-  const placeholder = `\${${key}}`;
-  processedEnv = processedEnv.replace(new RegExp(`\\$\\{${key}\\}`, 'g'), credentials[key]);
-});
+/**
+ * Resolve variable references like ${VAR_NAME} and ${VAR_NAME:-default}.
+ */
+function resolveVariables(env) {
+  const resolved = { ...env };
+  const maxIterations = 10;
 
-// Write to .env.local (runtime file)
-const envLocalPath = path.join(__dirname, '..', '.env.local');
-fs.writeFileSync(envLocalPath, processedEnv);
+  for (let iteration = 0; iteration < maxIterations; iteration++) {
+    let hadAny = false;
 
-// Also export DATABASE_URL and DIRECT_DATABASE_URL for Prisma
-const dbUrl = credentials['NEONDB_USER'] && credentials['NEONDB_PASSWORD'] && credentials['NEONDB_HOST'] && credentials['NEONDB_DATABASE']
-  ? `postgresql://${credentials['NEONDB_USER']}:${credentials['NEONDB_PASSWORD']}@${credentials['NEONDB_HOST']}:${credentials['NEONDB_PORT'] || '5432'}/${credentials['NEONDB_DATABASE']}?sslmode=require`
-  : '';
+    for (const [key, value] of Object.entries(resolved)) {
+      if (typeof value !== 'string' || !value.includes('${')) continue;
 
-const directDbUrl = dbUrl ? `${dbUrl}&connect_timeout=10` : '';
+      const newValue = value.replace(/\$\{([^}]+)\}/g, (match, varName) => {
+        const [name, defaultValue] = varName.split(':-');
+        const v = resolved[name] ?? process.env[name] ?? defaultValue ?? '';
+        return v;
+      });
 
-if (dbUrl) {
-  process.env.DATABASE_URL = dbUrl;
-  process.env.DIRECT_DATABASE_URL = directDbUrl;
-  
-  // Append to .env.local
-  fs.appendFileSync(envLocalPath, `\nDATABASE_URL=${dbUrl}\nDIRECT_DATABASE_URL=${directDbUrl}\n`);
+      if (newValue !== value) {
+        resolved[key] = newValue;
+        hadAny = true;
+      }
+    }
+
+    if (!hadAny) break;
+  }
+
+  return resolved;
 }
 
-console.log('✅ Environment loaded successfully from .credentials');
-console.log('📝 Runtime environment written to .env.local');
-if (dbUrl) {
-  console.log('🔗 Database URLs configured for Prisma');
+/**
+ * Build DATABASE_URL from components.
+ */
+function buildDatabaseUrl(env) {
+  const user = env.NEONDB_USER || env.DB_USER;
+  const password = env.NEONDB_PASSWORD || env.DB_PASSWORD;
+  const host = env.NEONDB_HOST || env.DB_HOST;
+  const database = env.NEONDB_DATABASE || env.DB_NAME;
+  const port = env.NEONDB_PORT || env.DB_PORT || '5432';
+  const sslMode = env.DB_SSL_MODE || 'require';
+
+  if (!user || !password || !host || !database) {
+    return null;
+  }
+
+  return `postgresql://${user}:${password}@${host}:${port}/${database}?sslmode=${sslMode}`;
 }
+
+/**
+ * Main function
+ */
+function loadEnvironment() {
+  console.log('🔧 Loading environment variables...');
+
+  // Load .env
+  const envVars = parseEnvFile(envPath);
+
+  // Load .credentials (optional but strongly recommended)
+  let credentials = {};
+  try {
+    credentials = parseEnvFile(credentialsPath, { required: false });
+  } catch {
+    // parseEnvFile won't throw with required:false
+  }
+
+  if (!fs.existsSync(credentialsPath)) {
+    console.warn('⚠️  backend/.credentials not found.');
+    console.warn('    Create it to provide DB/JWT/email secrets (it is gitignored).');
+  }
+
+  // Merge (credentials take precedence)
+  const merged = { ...envVars, ...credentials };
+
+  // Resolve ${VAR} references
+  const resolved = resolveVariables(merged);
+
+  // Ensure DATABASE_URL is set for Prisma
+  const databaseUrl = resolved.DATABASE_URL || buildDatabaseUrl(resolved);
+  if (!databaseUrl) {
+    console.error('❌ Failed to determine DATABASE_URL.');
+    console.error('   Provide DATABASE_URL directly or set NEONDB_* / DB_* variables in backend/.credentials');
+    process.exit(1);
+  }
+
+  resolved.DATABASE_URL = databaseUrl;
+  resolved.DIRECT_DATABASE_URL = resolved.DIRECT_DATABASE_URL || databaseUrl;
+
+  // Export to process.env
+  for (const [key, value] of Object.entries(resolved)) {
+    process.env[key] = String(value);
+  }
+
+  console.log('✅ Environment variables loaded successfully');
+  return resolved;
+}
+
+// Run if executed directly
+if (require.main === module) {
+  loadEnvironment();
+}
+
+module.exports = {
+  loadEnvironment,
+  parseEnvFile,
+  resolveVariables,
+  buildDatabaseUrl,
+};

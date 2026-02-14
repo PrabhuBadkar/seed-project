@@ -1,0 +1,43 @@
+/**
+ * Student Profile Related Enums
+ * Exported from Prisma schema
+ */
+
+export enum SkillCategory {
+  TECHNICAL = 'TECHNICAL',
+  SOFT_SKILL = 'SOFT_SKILL',
+  LANGUAGE = 'LANGUAGE',
+  TOOL = 'TOOL',
+  FRAMEWORK = 'FRAMEWORK',
+}
+
+export enum Proficiency {
+  BEGINNER = 'BEGINNER',
+  INTERMEDIATE = 'INTERMEDIATE',
+  ADVANCED = 'ADVANCED',
+  EXPERT = 'EXPERT',
+}
+
+export enum ProjectType {
+  ACADEMIC = 'ACADEMIC',
+  PERSONAL = 'PERSONAL',
+  INTERNSHIP = 'INTERNSHIP',
+  FREELANCE = 'FREELANCE',
+  OPEN_SOURCE = 'OPEN_SOURCE',
+}
+
+export enum DocumentType {
+  AADHAR = 'AADHAR',
+  PAN = 'PAN',
+  SSC_MARKSHEET = 'SSC_MARKSHEET',
+  HSC_MARKSHEET = 'HSC_MARKSHEET',
+  DIPLOMA_MARKSHEET = 'DIPLOMA_MARKSHEET',
+  SEMESTER_MARKSHEET = 'SEMESTER_MARKSHEET',
+  PWD_CERTIFICATE = 'PWD_CERTIFICATE',
+  OTHER = 'OTHER',
+}
+
+export enum ResumeType {
+  GENERATED = 'GENERATED',
+  UPLOADED = 'UPLOADED',
+}

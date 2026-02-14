@@ -5,11 +5,11 @@
  */
 
 import http from 'http';
-import { Server as SocketIOServer } from 'socket.io';
 import createApp from './app';
 import { config } from './config/env';
 import log from './config/logger';
 import { testDatabaseConnection, disconnectDatabase } from './config/database';
+import { initializeSocketIO } from './socket';
 
 /**
  * Start the server
@@ -36,25 +36,11 @@ async function startServer() {
     // Create HTTP server
     const httpServer = http.createServer(app);
 
-    // Initialize Socket.io (basic setup, full implementation in Step 8)
-    const io = new SocketIOServer(httpServer, {
-      cors: {
-        origin: config.socket.corsOrigin,
-        credentials: true,
-      },
-    });
+    // Initialize Socket.io with enhanced features (Step 8)
+    const io = initializeSocketIO(httpServer);
 
-    // Basic Socket.io connection handler
-    io.on('connection', (socket) => {
-      log.info(`Socket connected: ${socket.id}`);
-      
-      socket.on('disconnect', () => {
-        log.info(`Socket disconnected: ${socket.id}`);
-      });
-    });
-
-    // Store io instance for later use
-    (app as any).io = io;
+    // Store io instance in app for access in routes
+    app.set('io', io);
 
     // Start HTTP server
     httpServer.listen(config.port, () => {

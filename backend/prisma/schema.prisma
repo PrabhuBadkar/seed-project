@@ -153,10 +153,15 @@ enum UserType {
 enum NotificationType {
   APPLICATION_SUBMITTED
   APPLICATION_STATUS_UPDATE
+  APPLICATION_WITHDRAWN
+  APPLICATION_TPO_APPROVED
+  APPLICATION_TPO_REJECTED
   JOB_APPROVED
   JOB_REJECTED
+  JOB_APPROVAL_PENDING
   RECRUITER_APPROVED
   RECRUITER_REJECTED
+  RECRUITER_APPROVAL_PENDING
   VERIFICATION_APPROVED
   VERIFICATION_REJECTED
   ROUND_UPDATE
@@ -244,6 +249,7 @@ model Student {
   certifications        StudentCertification[]
   documents             Document[]
   resumes               Resume[]
+  files                 File[]
   applications          JobApplication[]
   verification_requests VerificationRequest[]
   notifications         Notification[]
@@ -305,6 +311,7 @@ model Recruiter {
   // Relations
   approved_by   TPOAdmin?      @relation("ApprovedRecruiters", fields: [approved_by_id], references: [id])
   job_postings  JobPosting[]
+  files         File[]
   notifications Notification[]
   otps          OTP[]
   files         File[]
@@ -334,6 +341,7 @@ model TPOAdmin {
   approved_recruiters   Recruiter[]      @relation("ApprovedRecruiters")
   approved_jobs         JobPosting[]     @relation("ApprovedJobs")
   approved_applications JobApplication[] @relation("ApprovedApplications")
+  files                 File[]
   notifications         Notification[]
   otps                  OTP[]
   files                 File[]
@@ -362,6 +370,7 @@ model TPODept {
   department        Department            @relation(fields: [department_id], references: [id])
   verified_students Student[]             @relation("VerifiedStudents")
   verified_requests VerificationRequest[] @relation("VerifiedRequests")
+  files             File[]
   notifications     Notification[]
   otps              OTP[]
   files             File[]
@@ -536,6 +545,7 @@ model Resume {
   file_data    Bytes // Stored as BYTEA in database
   file_name    String
   file_size    Int // Size in bytes
+  file_url     String? // Optional external URL (for backward compatibility)
   generated_at DateTime?
   uploaded_at  DateTime?
   is_default   Boolean    @default(false)
@@ -548,6 +558,30 @@ model Resume {
   @@index([student_id])
   @@index([is_default])
   @@map("resumes")
+}
+
+model File {
+  id          String   @id @default(uuid())
+  filename    String
+  mimetype    String
+  size        Int
+  data        Bytes    // BYTEA storage
+  category    String   @default("document") // document, resume, photo
+  uploaded_by String
+  user_type   UserType
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  // Polymorphic Relations
+  student   Student?   @relation(fields: [uploaded_by], references: [id], map: "file_student_fk")
+  recruiter Recruiter? @relation(fields: [uploaded_by], references: [id], map: "file_recruiter_fk")
+  tpo_admin TPOAdmin?  @relation(fields: [uploaded_by], references: [id], map: "file_tpo_admin_fk")
+  tpo_dept  TPODept?   @relation(fields: [uploaded_by], references: [id], map: "file_tpo_dept_fk")
+
+  @@index([uploaded_by, user_type])
+  @@index([category])
+  @@index([created_at])
+  @@map("files")
 }
 
 // ============================================
@@ -652,10 +686,13 @@ model JobApplication {
   tpo_approved         Boolean           @default(false)
   tpo_approved_by_id   String?
   tpo_approved_at      DateTime?
+  tpo_remarks          String? // TPO admin remarks
   sent_to_recruiter_at DateTime?
+  cover_letter         String? // Optional cover letter
   application_date     DateTime          @default(now())
   created_at           DateTime          @default(now())
   updated_at           DateTime          @updatedAt
+  deleted_at           DateTime? // Soft delete
 
   // Relations
   student         Student            @relation(fields: [student_id], references: [id])
@@ -767,6 +804,21 @@ model OTP {
   @@index([otp])
   @@index([expires_at])
   @@map("otps")
+}
+
+model ApprovalAction {
+  id          String   @id @default(uuid())
+  entity_type String   // RECRUITER, JOB, APPLICATION
+  entity_id   String
+  action      String   // APPROVED, REJECTED
+  remarks     String?
+  admin_id    String   // TPO Admin who performed the action
+  created_at  DateTime @default(now())
+
+  @@index([entity_type, entity_id])
+  @@index([admin_id])
+  @@index([created_at])
+  @@map("approval_actions")
 }
 
 // ============================================
