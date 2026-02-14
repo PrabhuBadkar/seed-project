@@ -1,5 +1,5 @@
 # ============================================
-# SENSITIVE FILES - NEVER COMMIT
+# SENSITIVE FILES - NEVER COMMIT (CRITICAL!)
 # ============================================
 
 # Environment variables (CRITICAL - NEVER COMMIT)
@@ -11,15 +11,50 @@
 .env.staging
 .env.production
 .env.test
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
 
-# Secrets and credentials
+# Credentials and secrets (CRITICAL!)
+.credentials
+*credentials*
+!*credentials-guide*
+!*credential-provider*
 config/secrets.json
 config/credentials.json
+secrets/
+.secrets/
+
+# Private keys and certificates
 *.pem
 *.key
 *.cert
 *.p12
 *.pfx
+*.crt
+*.csr
+*.der
+*.cer
+id_rsa
+id_rsa.pub
+*.ppk
+
+# AWS credentials
+.aws/
+aws-credentials
+credentials.csv
+
+# Database connection strings
+database.url
+db-connection.txt
+
+# API keys and tokens
+api-keys.txt
+*.token
+.token
 
 # ============================================
 # DOCUMENTATION (AS REQUESTED)
@@ -62,6 +97,7 @@ out/
 .cache/
 .parcel-cache/
 .turbo/
+.vite/
 
 # Compiled files
 *.js.map
@@ -71,7 +107,7 @@ out/
 *.tsbuildinfo
 
 # ============================================
-# LOGS
+# LOGS & DEBUG
 # ============================================
 
 logs/
@@ -81,6 +117,14 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+backend/logs/
+frontend/logs/
+
+# Debug files
+debug/
+*.debug
+debug.log
+error.log
 
 # ============================================
 # DATABASE
@@ -94,10 +138,16 @@ lerna-debug.log*
 # Database dumps
 *.sql
 *.dump
+backup.sql
+database-backup.*
 
 # Prisma
 prisma/migrations/
 !prisma/migrations/.gitkeep
+
+# Database exports
+db-export/
+database-export/
 
 # ============================================
 # FILE UPLOADS (LOCAL DEVELOPMENT)
@@ -111,6 +161,12 @@ tmp/
 # User uploaded files
 public/uploads/
 storage/
+files/
+attachments/
+
+# Generated files
+generated/
+generated-resumes/
 
 # ============================================
 # TESTING
@@ -124,6 +180,11 @@ __tests__/
 *.test.ts
 *.spec.js
 *.spec.ts
+
+# Test scripts with credentials
+test-*.sh
+test-*.js
+*-test.sh
 
 # Coverage reports
 coverage/
@@ -159,8 +220,8 @@ junit.xml
 
 # Emacs
 *~
-\#*\#
-.\#*
+\\#*\\#
+.\\#*
 
 # ============================================
 # OPERATING SYSTEM
@@ -222,6 +283,7 @@ $RECYCLE.BIN/
 *.bak
 *.backup
 *.old
+*~
 
 # Compressed files
 *.zip
@@ -234,10 +296,6 @@ $RECYCLE.BIN/
 .temp/
 .tmp/
 
-# Debug files
-debug/
-*.debug
-
 # ============================================
 # PROJECT SPECIFIC
 # ============================================
@@ -249,12 +307,6 @@ verify-*.js
 # Test files and scripts
 test*
 
-# Generated resumes (if stored locally)
-generated-resumes/
-
-# Email templates (if containing sensitive data)
-# email-templates/
-
 # Scripts with credentials
 scripts/deploy-*.sh
 scripts/*-prod.sh
@@ -263,6 +315,33 @@ scripts/*-prod.sh
 STEP_*_COMPLETED.md
 PROJECT_UNDERSTANDING.md
 
+# Security incident reports (contain sensitive info)
+SECURITY-*.md
+!SECURITY.md
+
+# Credential generators (may contain examples)
+generate-*-credentials.*
+
+# ============================================
+# SECURITY PATTERNS
+# ============================================
+
+# Common secret file patterns
+*secret*
+*password*
+*passwd*
+!*password-reset*
+!*password-validation*
+!*password-strength*
+*private*
+!*private-route*
+*confidential*
+
+# Backup and old files
+*.orig
+*.save
+*.swp
+
 # ============================================
 # KEEP THESE FILES
 # ============================================
@@ -270,6 +349,7 @@ PROJECT_UNDERSTANDING.md
 # Keep example files
 !.env.example
 !config.example.json
+!example-*
 
 # Keep gitkeep files
 !.gitkeep
@@ -280,3 +360,8 @@ PROJECT_UNDERSTANDING.md
 !LICENSE.md
 !CONTRIBUTING.md
 !CODE_OF_CONDUCT.md
+!SECURITY.md
+
+# Keep documentation about credentials (not actual credentials)
+!docs/**/secure-credentials-guide.md
+!docs/**/credential-management.md
